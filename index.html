@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sine waves: the circle draws the wave</title>
+<style>
+  :root { --ink:#251f21; --ink-2:#585254; --hairline:#eae9ea; --teal:#73a89a; --teal-deep:#1f8f79; --page:#fff; --sand:#f4efec; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--sand); }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         color: var(--ink); font-size: 15px; line-height: 1.6; -webkit-text-size-adjust: 100%; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 12px 48px; }
+  .card { background: var(--page); border-radius: 24px; padding: 24px; margin-top: 16px; }
+  h1 { font-size: 27px; line-height: 1.15; letter-spacing: -0.025em; font-weight: 400; margin: 8px 0 6px; }
+  h2 { font-size: 21px; font-weight: 600; margin: 32px 0 10px; letter-spacing: -0.01em; }
+  .fact { color: var(--ink-2); font-size: 13px; margin: 0 0 10px; }
+  p { margin: 0 0 12px; }
+  .stage { position: relative; width: 100%; aspect-ratio: 1 / 1.02; border-radius: 16px; overflow: hidden;
+           background: linear-gradient(180deg, #dfe9f6 0%, #fbfdff 100%); box-shadow: inset 0 0 0 1px var(--hairline); margin: 6px 0 14px; }
+  #stage-canvas { display: block; width: 100%; height: 100%; }
+  .hud { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; pointer-events: none; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px;
+          background: rgba(255,255,255,0.94); box-shadow: 0 1px 6px rgba(37,31,33,0.12); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+  button { font: inherit; cursor: pointer; }
+  .btn { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--hairline);
+         background: #fff; color: var(--ink); font-size: 14px; font-weight: 600; }
+  .btn.is-on { border-color: var(--teal); color: var(--teal-deep); background: rgba(115,168,154,0.08); }
+  .controls { display: grid; grid-template-columns: 1fr; gap: 14px 24px; margin: 0 0 16px; }
+  .range { display: block; }
+  .range-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .range-label { font-size: 13px; color: var(--ink-2); }
+  .range-value { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: transparent; touch-action: pan-y; }
+  input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--hairline); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -10px;
+      border-radius: 50%; background: #fff; border: 2px solid var(--ink); box-shadow: 0 1px 4px rgba(37,31,33,0.22); }
+  input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--hairline); }
+  input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2px solid var(--ink); }
+  #note { min-height: 44px; padding: 12px 14px; border-radius: 12px; background: #f7f5f4; font-size: 14px; margin: 0 0 18px; }
+  .table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .table th, .table td { padding: 10px 6px; border-bottom: 1px solid var(--hairline); text-align: right; }
+  .table th:first-child, .table td:first-child { text-align: left; color: var(--ink-2); font-weight: 400; }
+  .table thead th { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-2); }
+  .table td { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .table td.teal { color: var(--teal-deep); }
+  .arabic { direction: rtl; text-align: right; background: #f2f7f5; border-left: 3px solid var(--teal); border-radius: 10px;
+            padding: 12px 14px; margin: 0 0 14px; font-size: 15px; line-height: 1.9; }
+  .arabic .lbl { display: block; font-size: 12px; color: var(--teal-deep); font-weight: 600; margin-bottom: 4px; direction: ltr; text-align: left; }
+  .closing { color: var(--ink-2); font-size: 13px; margin-top: 28px; }
+  @media (min-width: 768px) {
+    .wrap { padding: 0 24px 64px; }
+    .card { padding: 36px; }
+    h1 { font-size: 36px; }
+    .stage { aspect-ratio: 16 / 10; }
+    .controls { grid-template-columns: 1fr 1fr 1fr; }
+    .pill { font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="fact">Sine waves</div>
+    <h1>The circle draws the wave</h1>
+    <p>A point travels round a circle at a steady rate. Its height above the centre, plotted against time, is a sine wave. Change the radius and the wave gets taller; change the speed of the point and the wave gets tighter.</p>
+
+    <h2>Try it</h2>
+    <div class="stage">
+      <canvas id="stage-canvas" aria-label="A point on a circle drawing a sine wave"></canvas>
+      <div class="hud">
+        <div class="pill" id="pill-A">A = 0.60 m</div>
+        <div class="pill" id="pill-T">T = 2.00 s</div>
+        <div class="pill" id="pill-f">f = 0.50 Hz</div>
+      </div>
+    </div>
+
+    <div class="buttons">
+      <button type="button" class="btn" id="btn-play">Pause</button>
+      <button type="button" class="btn" id="btn-reset">Reset</button>
+      <button type="button" class="btn" id="btn-slow" aria-pressed="false">Slow motion</button>
+    </div>
+
+    <div class="controls">
+      <label class="range">
+        <span class="range-head"><span class="range-label">Amplitude A</span><span class="range-value" id="val-A">0.60 m</span></span>
+        <input type="range" id="in-A" min="0.2" max="1" step="0.01" value="0.6" aria-label="Amplitude">
+      </label>
+      <label class="range">
+        <span class="range-head"><span class="range-label">Frequency f</span><span class="range-value" id="val-f">0.50 Hz</span></span>
+        <input type="range" id="in-f" min="0.2" max="2" step="0.01" value="0.5" aria-label="Frequency">
+      </label>
+      <label class="range">
+        <span class="range-head"><span class="range-label">Wave speed v</span><span class="range-value" id="val-v">2.0 m/s</span></span>
+        <input type="range" id="in-v" min="0.5" max="5" step="0.1" value="2" aria-label="Wave speed">
+      </label>
+    </div>
+
+    <div id="note">Drag a slider. The height of the point on the circle is exactly the height of the wave at the leading edge.</div>
+
+    <table class="table">
+      <thead><tr><th>Quantity</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td>Amplitude A</td><td id="out-A">0.60 m</td></tr>
+        <tr><td>Period T = 1 / f</td><td class="teal" id="out-T">2.00 s</td></tr>
+        <tr><td>Frequency f</td><td class="teal" id="out-f">0.50 Hz</td></tr>
+        <tr><td>Angular frequency ω = 2π f</td><td id="out-w">3.14 rad/s</td></tr>
+        <tr><td>Wavelength λ = v / f</td><td id="out-l">4.00 m</td></tr>
+      </tbody>
+    </table>
+
+    <h2>What you are seeing</h2>
+    <p>The point on the circle has a fixed radius A and turns once every T seconds. Its height at any moment is A sin θ, where θ is the angle it has turned through. Plotted against time, that height is the sine wave on the right, and the dashed line carries the point's height straight across to the wave.</p>
+    <div class="arabic"><span class="lbl">بالعربي</span>النقطة اللي بتلف على الدايرة بارتفاع ثابت عن المركز. لو خدت ارتفاعها في كل لحظة ورسمته مع الوقت، بتطلع موجة جيبية. يعني الموجة الجيبية هي مسقط الحركة الدائرية المنتظمة.</div>
+
+    <h2>The equations</h2>
+    <p>The wave is y = A sin(2π f t). The angle turns at ω = 2π f radians per second, so one full turn takes T = 1 / f. If the wave travels at speed v, the distance between two crests is λ = v / f = v T.</p>
+    <div class="arabic"><span class="lbl">بالعربي</span>السعة A بتحدد ارتفاع الموجة بس، مش الزمن الدوري. التردد f هو اللي بيحدد الزمن الدوري: T = 1 / f. والطول الموجي λ = v / f، يعني بيكبر لو السرعة زادت أو التردد قل.</div>
+    <p>Move only the amplitude slider and watch the period readout: it does not move. Move the frequency and both the period and the wavelength change with it.</p>
+    <p class="closing">Lesson 2-4, sine waves. Works offline in any browser: plain canvas, no WebGL needed.</p>
+  </div>
+</div>
+<script>/* Sine wave lab: a point on a circle, its height traced as a sine wave. Canvas 2D only. */
+(function () {
+    var canvas = document.getElementById('stage-canvas');
+    var ctx = canvas.getContext('2d');
+    var WIN = 4;                    // seconds of trace on screen
+    var st = { A: 0.6, f: 0.5, v: 2.0, t: 0, playing: true, speed: 1 };
+    var hist = [];
+    var last = performance.now();
+    var W = 0, H = 0, dpr = 1;
+
+    function resize() {
+        var parent = canvas.parentElement;
+        if (!parent) return;
+        W = parent.clientWidth; H = parent.clientHeight;
+        if (!W || !H) return;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+        canvas.style.width = W + 'px';
+        canvas.style.height = H + 'px';
+    }
+
+    function roundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        if (ctx.roundRect) { ctx.roundRect(x, y, w, h, r); return; }
+        ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+    }
+
+    function layout() {
+        var cy = H * 0.5;
+        var R = Math.min(H * 0.3, W * 0.34) * (0.45 + 0.55 * st.A);
+        var cx = W * 0.26;
+        var wx0 = W * 0.52, wx1 = W * 0.97;
+        return { cx: cx, cy: cy, R: R, wx0: wx0, wx1: wx1 };
+    }
+
+    function draw() {
+        if (!W || !H) return;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+
+        var bg = ctx.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, '#dfe9f6'); bg.addColorStop(1, '#fbfdff');
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+        var L = layout();
+        var th = 2 * Math.PI * st.f * st.t;
+        var px = L.cx + L.R * Math.cos(th);
+        var py = L.cy - L.R * Math.sin(th);
+
+        // axes
+        ctx.beginPath(); ctx.moveTo(L.cx - L.R - 16, L.cy); ctx.lineTo(L.wx1, L.cy);
+        ctx.strokeStyle = 'rgba(159,171,189,0.55)'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(L.cx, L.cy - L.R - 16); ctx.lineTo(L.cx, L.cy + L.R + 16);
+        ctx.strokeStyle = 'rgba(159,171,189,0.4)'; ctx.stroke();
+
+        // circle
+        ctx.beginPath(); ctx.arc(L.cx, L.cy, L.R, 0, Math.PI * 2);
+        ctx.strokeStyle = '#c3d0e2'; ctx.lineWidth = 2; ctx.stroke();
+
+        // amplitude guide
+        ctx.save();
+        ctx.setLineDash([5, 6]);
+        ctx.strokeStyle = 'rgba(180,73,12,0.45)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(L.cx, L.cy - L.R); ctx.lineTo(L.wx1, L.cy - L.R); ctx.stroke();
+        ctx.restore();
+        ctx.strokeStyle = '#b4490c'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(L.cx, L.cy); ctx.lineTo(L.cx, L.cy - L.R); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(L.cx - 6, L.cy - L.R); ctx.lineTo(L.cx + 6, L.cy - L.R); ctx.stroke();
+
+        // radius + point
+        ctx.beginPath(); ctx.moveTo(L.cx, L.cy); ctx.lineTo(px, py);
+        ctx.strokeStyle = '#93a0b1'; ctx.lineWidth = 2; ctx.stroke();
+        var g = ctx.createRadialGradient(px - 4, py - 5, 1, px, py, 11);
+        g.addColorStop(0, '#ffd2a8'); g.addColorStop(0.5, '#ef5f14'); g.addColorStop(1, '#8f3203');
+        ctx.beginPath(); ctx.arc(px, py, 10, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+
+        // projection
+        ctx.save();
+        ctx.setLineDash([5, 6]);
+        ctx.strokeStyle = 'rgba(15,138,114,0.7)'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(L.wx1, py); ctx.stroke();
+        ctx.restore();
+
+        // trace
+        if (hist.length > 1) {
+            ctx.beginPath();
+            for (var i = 0; i < hist.length; i++) {
+                var age = st.t - hist[i].t;
+                var x = L.wx1 - (age / WIN) * (L.wx1 - L.wx0);
+                var y = L.cy - hist[i].y * L.R;
+                if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.strokeStyle = '#1f8f79'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
+        }
+        ctx.beginPath(); ctx.arc(L.wx1, py, 5, 0, Math.PI * 2); ctx.fillStyle = '#1f8f79'; ctx.fill();
+
+        // period bracket
+        var pxCycle = ((1 / st.f) / WIN) * (L.wx1 - L.wx0);
+        var bx0 = L.wx0 + 4, bx1 = Math.min(L.wx1 - 2, bx0 + pxCycle);
+        var by = L.cy + L.R + 26;
+        ctx.strokeStyle = '#123f78'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(bx0, by); ctx.lineTo(bx1, by); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(bx0, by - 5); ctx.lineTo(bx0, by + 5); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(bx1, by - 5); ctx.lineTo(bx1, by + 5); ctx.stroke();
+        ctx.fillStyle = '#123f78';
+        ctx.font = '600 12px -apple-system, Segoe UI, Roboto, Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('T = ' + (1 / st.f).toFixed(2) + ' s', (bx0 + bx1) / 2, by + 18);
+        ctx.textAlign = 'left';
+    }
+
+    function prefill() {
+        hist = [];
+        var n = Math.round(WIN * 60);
+        for (var i = n; i >= 0; i--) {
+            var tt = st.t - i / 60;
+            hist.push({ t: tt, y: st.A * Math.sin(2 * Math.PI * st.f * tt) });
+        }
+    }
+
+    function step(dt) {
+        st.t += dt * st.speed;
+        hist.push({ t: st.t, y: st.A * Math.sin(2 * Math.PI * st.f * st.t) });
+        while (hist.length && st.t - hist[0].t > WIN + 0.3) hist.shift();
+    }
+
+    function loop(now) {
+        requestAnimationFrame(loop);
+        var dt = Math.min((now - last) / 1000, 0.05);
+        last = now;
+        if (st.playing) step(dt);
+        draw();
+    }
+
+    function $(id) { return document.getElementById(id); }
+
+    function paint() {
+        var T = 1 / st.f, w = 2 * Math.PI * st.f, lam = st.v / st.f;
+        $('val-A').textContent = st.A.toFixed(2) + ' m';
+        $('val-f').textContent = st.f.toFixed(2) + ' Hz';
+        $('val-v').textContent = st.v.toFixed(1) + ' m/s';
+        $('out-A').textContent = st.A.toFixed(2) + ' m';
+        $('out-T').textContent = T.toFixed(2) + ' s';
+        $('out-f').textContent = st.f.toFixed(2) + ' Hz';
+        $('out-w').textContent = w.toFixed(2) + ' rad/s';
+        $('out-l').textContent = lam.toFixed(2) + ' m';
+        $('pill-A').textContent = 'A = ' + st.A.toFixed(2) + ' m';
+        $('pill-T').textContent = 'T = ' + T.toFixed(2) + ' s';
+        $('pill-f').textContent = 'f = ' + st.f.toFixed(2) + ' Hz';
+    }
+
+    function note(t) { $('note').textContent = t; }
+
+    $('in-A').addEventListener('input', function () {
+        st.A = Math.round(parseFloat(this.value) * 100) / 100;
+        paint();
+        note('Amplitude is now ' + st.A.toFixed(2) + ' m: the wave is taller or shorter. The period stays ' + (1 / st.f).toFixed(2) + ' s.');
+    });
+    $('in-f').addEventListener('input', function () {
+        st.f = Math.round(parseFloat(this.value) * 100) / 100;
+        paint();
+        note('Frequency is now ' + st.f.toFixed(2) + ' Hz, so one cycle takes T = ' + (1 / st.f).toFixed(2) + ' s. More cycles per second means a shorter period.');
+    });
+    $('in-v').addEventListener('input', function () {
+        st.v = Math.round(parseFloat(this.value) * 10) / 10;
+        paint();
+        note('Wave speed is now ' + st.v.toFixed(1) + ' m/s, so the wavelength is λ = v / f = ' + (st.v / st.f).toFixed(2) + ' m.');
+    });
+    $('btn-play').addEventListener('click', function () {
+        st.playing = !st.playing;
+        this.textContent = st.playing ? 'Pause' : 'Play';
+    });
+    $('btn-reset').addEventListener('click', function () {
+        st.A = 0.6; st.f = 0.5; st.v = 2.0; st.t = 0; st.playing = true; st.speed = 1;
+        prefill();
+        $('in-A').value = 0.6; $('in-f').value = 0.5; $('in-v').value = 2.0;
+        $('btn-play').textContent = 'Pause';
+        $('btn-slow').classList.remove('is-on');
+        $('btn-slow').setAttribute('aria-pressed', 'false');
+        paint();
+        note('Back to A = 0.60 m, f = 0.50 Hz, v = 2.0 m/s.');
+    });
+    $('btn-slow').addEventListener('click', function () {
+        var on = this.getAttribute('aria-pressed') !== 'true';
+        this.setAttribute('aria-pressed', on ? 'true' : 'false');
+        this.classList.toggle('is-on', on);
+        st.speed = on ? 0.35 : 1;
+    });
+
+    prefill();
+    setInterval(paint, 200);
+    resize();
+    window.addEventListener('resize', resize);
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas.parentElement);
+    requestAnimationFrame(loop);
+    paint();
+
+    window.__lab = {
+        state: function () {
+            return {
+                A: st.A, f: st.f, v: st.v, t: st.t,
+                T: 1 / st.f, w: 2 * Math.PI * st.f, lambda: st.v / st.f,
+                y: st.A * Math.sin(2 * Math.PI * st.f * st.t)
+            };
+        },
+        snapshot: function () { draw(); return canvas.toDataURL('image/png'); }
+    };
+
+    if (location.search.indexOf('selftest') > -1) {
+        var out = [];
+        function setInput(id, v) {
+            var el = $(id); el.value = String(v);
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+        (async function () {
+            await wait(700);
+            out.push('sliders=' + document.querySelectorAll('input[type=range]').length + ' canvas=' + canvas.width + 'x' + canvas.height);
+            var s = window.__lab.state();
+            out.push('start A=' + s.A + ' f=' + s.f + ' T=' + s.T.toFixed(3) + ' lambda=' + s.lambda.toFixed(3));
+            setInput('in-A', 1); await wait(200);
+            s = window.__lab.state();
+            out.push('A=1 -> T=' + s.T.toFixed(3) + ' (should be unchanged)');
+            setInput('in-f', 1); await wait(200);
+            s = window.__lab.state();
+            out.push('f=1 -> T=' + s.T.toFixed(3) + ' w=' + s.w.toFixed(3) + ' lambda=' + s.lambda.toFixed(3));
+            setInput('in-v', 4); await wait(200);
+            s = window.__lab.state();
+            out.push('v=4 -> lambda=' + s.lambda.toFixed(3));
+            var pre = document.createElement('pre');
+            pre.id = 'selftest-out'; pre.textContent = out.join('\n');
+            document.body.appendChild(pre);
+        })();
+    }
+})();
+</script>
+</body>
+</html>
